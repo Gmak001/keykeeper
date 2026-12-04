@@ -9,14 +9,13 @@ from pathlib import Path
 from typing import List, Optional, Union
 
 from . import crypto
-from .crypto import BytesLike, Data, KeyMaterial
+from .crypto import KeyMaterial
 from .domain import MAX_REASON_LENGTH, KeyState, KeyVersionInfo, validate_key_name
 from .errors import InvalidCiphertextError, KeyRevokedError
 from .platform import MasterKeyStore, default_master_key_store, default_storage_dir
 from .storage import KeyringStorage
 
 log = logging.getLogger("keyguard")
-Token = Union[str, BytesLike]
 
 
 class KeyManager:
@@ -51,14 +50,17 @@ class KeyManager:
     # -- data operations -------------------------------------------------
 
     def encrypt(
-        self, key_name: str, plaintext: Data, associated_data: Optional[Data] = None
+        self,
+        key_name: str,
+        plaintext: Union[str, bytes],
+        associated_data: Optional[Union[str, bytes]] = None,
     ) -> str:
-        """Encrypt text (str) or binary data (bytes) with the key's active version.
+        """Encrypt text or bytes with the key's current version.
 
-        Returns a printable token (URL-safe base64) to store as ordinary text.
-
-        `associated_data` (for example "customer:42") is authenticated but not
-        stored; the same value must be passed to decrypt().
+        Returns a text token (URL-safe base64) to store. Pass the optional
+        `associated_data` (for example "customer:42") again to decrypt().
+        Raises KeyNotFoundError if the key does not exist, KeyRevokedError if
+        it has no current version.
         """
         validate_key_name(key_name)
         with self._storage.read() as ring:
@@ -68,13 +70,19 @@ class KeyManager:
             )
 
     def decrypt(
-        self, key_name: str, token: Token, associated_data: Optional[Data] = None
+        self,
+        key_name: str,
+        token: Union[str, bytes],
+        associated_data: Optional[Union[str, bytes]] = None,
     ) -> Optional[Union[str, bytes]]:
         """Decrypt a token made with the key's current version.
 
-        A token made with an old version is NOT decrypted: a warning is printed
-        and None is returned. Re-encrypt it first with reencrypt(). Returns str
-        if a str was encrypted, bytes if bytes were.
+        Returns str if text was encrypted, bytes if bytes were. A token made
+        with an old version is not decrypted: a warning is printed to stderr
+        and None is returned; move it with reencrypt() first. Raises
+        InvalidCiphertextError for a malformed token or a different key's token,
+        AuthenticationError if it was altered, KeyUnavailableError if its
+        version was destroyed.
         """
         validate_key_name(key_name)
         envelope = crypto.parse_envelope(token)
@@ -93,17 +101,18 @@ class KeyManager:
 
     def reencrypt(
         self,
-        ciphertext: Token,
-        associated_data: Optional[Data] = None,
+        token: Union[str, bytes],
+        associated_data: Optional[Union[str, bytes]] = None,
         *,
         allow_compromised: bool = False,
     ) -> str:
-        """Move a ciphertext to the key's active version without returning plaintext.
+        """Return a new token for the same data, made with the key's current version.
 
-        Revoked versions are always accepted here, because migrating away from
-        them is the point. Compromised versions need allow_compromised=True.
+        Never returns the plaintext. Works for retired and revoked versions;
+        compromised versions need allow_compromised=True. Save the returned
+        token in place of the old one.
         """
-        envelope = crypto.parse_envelope(ciphertext)
+        envelope = crypto.parse_envelope(token)
         with self._storage.read() as ring:
             old = ring.get(envelope.key_name, envelope.key_version)
             old.ensure_can_decrypt(allow_revoked=True, allow_compromised=allow_compromised)
@@ -113,15 +122,20 @@ class KeyManager:
                 crypto.seal(new.material, new.name, new.version, plaintext, associated_data)
             )
 
-    def needs_reencryption(self, ciphertext: Token) -> bool:
-        """True if the ciphertext was not made with the key's active version."""
-        envelope = crypto.parse_envelope(ciphertext)
+    def needs_reencryption(self, token: Union[str, bytes]) -> bool:
+        """True if the token was made with an old version and should be re-encrypted."""
+        envelope = crypto.parse_envelope(token)
         with self._storage.read() as ring:
             return ring.active(envelope.key_name).version != envelope.key_version
 
     # -- lifecycle -------------------------------------------------------
 
     def create_key(self, key_name: str) -> KeyVersionInfo:
+        """Create a new key; version 1 becomes current.
+
+        Names are 1-64 characters: letters, digits, '.', '_', '-'. Raises
+        KeyStateError if the name is taken, ValueError if it is invalid.
+        """
         validate_key_name(key_name)
         with self._storage.write() as ring:
             info = ring.create(key_name, KeyMaterial.generate()).info()
@@ -129,7 +143,11 @@ class KeyManager:
         return info
 
     def rotate_key(self, key_name: str) -> KeyVersionInfo:
-        """Create a new active version. Older versions keep decrypting their data."""
+        """Create a new current version used for all new encryption.
+
+        Tokens made with older versions are no longer decrypted; move them with
+        reencrypt().
+        """
         validate_key_name(key_name)
         with self._storage.write() as ring:
             info = ring.rotate(key_name, KeyMaterial.generate()).info()
@@ -144,11 +162,11 @@ class KeyManager:
         compromised: bool = False,
         reason: Optional[str] = None,
     ) -> KeyVersionInfo:
-        """Stop a version from encrypting. Defaults to the active version.
+        """Stop a version from being used. Defaults to the current version.
 
-        compromised=True also blocks decryption unless explicitly allowed.
-        Revoking the active version leaves the key unable to encrypt until
-        rotate_key() is called.
+        compromised=True marks it as stolen: its tokens can then only be moved
+        with reencrypt(token, allow_compromised=True). Revoking the current
+        version leaves the key unable to encrypt until rotate_key() is called.
         """
         validate_key_name(key_name)
         if reason is not None and (not isinstance(reason, str) or len(reason) > MAX_REASON_LENGTH):
@@ -159,7 +177,10 @@ class KeyManager:
         return info
 
     def destroy_key(self, key_name: str, version: int) -> KeyVersionInfo:
-        """Permanently erase a non-active version. Its data becomes unrecoverable."""
+        """Permanently erase one old version. Its tokens can never be decrypted again.
+
+        The current version cannot be destroyed; rotate or revoke it first.
+        """
         validate_key_name(key_name)
         with self._storage.write() as ring:
             info = ring.destroy(key_name, version).info()
@@ -181,16 +202,19 @@ class KeyManager:
     # -- metadata --------------------------------------------------------
 
     def list_versions(self, key_name: str) -> List[KeyVersionInfo]:
-        """All versions of a key, oldest first. The active one is used by encrypt().
+        """All versions of a key, oldest first.
 
-            for v in km.list_versions("keyone"):
-                print(v)    # keyone version 2: active (created ...)  <- used for new encryption
+        print(km.list_versions("keyone"))
+        # [version 1 (created 2026-12-05 01:56), version 2 (created 2026-12-05 01:57)]
+
+        Each item also has .state, .rotated_at, .revoked_at, .destroyed_at.
         """
         validate_key_name(key_name)
         with self._storage.read() as ring:
             return [kv.info() for kv in ring.versions(key_name)]
 
     def list_keys(self) -> List[str]:
+        """Names of all keys, sorted."""
         with self._storage.read() as ring:
             return ring.names()
 

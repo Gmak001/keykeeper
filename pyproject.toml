@@ -15,3 +15,6 @@ secret-service = ["keyring>=24"]
 
 [tool.setuptools.packages.find]
 include = ["keyguard*"]
+
+[tool.setuptools.package-data]
+keyguard = ["py.typed"]
