@@ -8,6 +8,7 @@ from .errors import (
     AuthenticationError,
     InvalidCiphertextError,
     KeyCompromisedError,
+    KeyExistsWarning,
     KeyGuardError,
     KeyNotFoundError,
     KeyRevokedError,
@@ -40,4 +41,5 @@ __all__ = [
     "UnsupportedKeyVersionError",
     "StorageError",
     "OldKeyVersionError",
+    "KeyExistsWarning",
 ]

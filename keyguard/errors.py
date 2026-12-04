@@ -41,5 +41,9 @@ class UnsupportedKeyVersionError(KeyGuardError):
     """The ciphertext refers to a key version this keyring does not contain."""
 
 
+class KeyExistsWarning(UserWarning):
+    """create_key() was called for a key that already exists; the existing key is kept."""
+
+
 class StorageError(KeyGuardError):
     """Key storage is missing, corrupted, insecure, or could not be read or written."""

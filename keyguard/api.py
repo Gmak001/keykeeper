@@ -2,13 +2,14 @@ from __future__ import annotations
 
 import logging
 import os
+import warnings
 from pathlib import Path
 from typing import List, Optional, Union
 
 from . import crypto
 from .crypto import KeyMaterial
 from .domain import MAX_REASON_LENGTH, KeyState, KeyVersionInfo, validate_key_name
-from .errors import InvalidCiphertextError, KeyRevokedError, OldKeyVersionError
+from .errors import InvalidCiphertextError, KeyExistsWarning, KeyRevokedError, OldKeyVersionError
 from .platform import MasterKeyStore, default_master_key_store, default_storage_dir
 from .storage import KeyringStorage
 
@@ -89,9 +90,13 @@ class KeyManager:
             return ring.active(envelope.key_name).version != envelope.key_version
 
     def create_key(self, key_name: str) -> KeyVersionInfo:
-        """Create a new key; version 1 becomes current."""
+        """Create a new key; if it already exists, warn and return its latest version unchanged."""
         validate_key_name(key_name)
         with self._storage.write(create=True) as ring:
+            if key_name in ring.names():
+                info = ring.versions(key_name)[-1].info()
+                warnings.warn(f"key {key_name!r} already exists; using it", KeyExistsWarning, stacklevel=2)
+                return info
             info = ring.create(key_name, KeyMaterial.generate()).info()
         log.info("created key %r version %d", key_name, info.version)
         return info
