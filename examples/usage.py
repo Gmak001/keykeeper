@@ -1,7 +1,4 @@
-"""keyguard walkthrough. Run from the project root:  python examples/usage.py
-
-Uses a temporary folder; omit it (KeyManager()) to use the OS default location.
-"""
+"""keyguard walkthrough. Run from the project root:  python examples/usage.py"""
 
 import tempfile
 

@@ -1,14 +1,4 @@
-"""Keyring persistence.
-
-All key versions live in one file, `keyring.bin`, encrypted and authenticated
-with AES-256-GCM under a 256-bit master key. Only the master key is held by the
-OS-specific store (DPAPI, Secret Service, or an owner-only file).
-
-Every operation takes an exclusive file lock, loads the keyring fresh from
-disk and wipes the decrypted keys afterwards, so no key material stays
-resident between calls. Changes are saved only if the operation succeeds, by
-atomic replacement, so a crash never leaves a half-written keyring.
-"""
+"""Keyring persistence."""
 
 from __future__ import annotations
 
@@ -96,7 +86,7 @@ class KeyringStorage:
             try:
                 self.master_key_store.save(kek.export_for_storage())
             except BaseException:
-                self._path.unlink()  # roll back the empty keyring so a retry starts clean
+                self._path.unlink()  # undo, so a retry starts clean
                 raise
         except KeyGuardError:
             raise

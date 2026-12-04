@@ -19,16 +19,7 @@ log = logging.getLogger("keyguard")
 
 
 class KeyManager:
-    """Encrypt, decrypt, rotate and revoke named keys without ever touching key bytes.
-
-    Args:
-        storage_dir: where the keyring lives. Defaults to the OS location
-            (%LOCALAPPDATA%\\keyguard on Windows, ~/.local/share/keyguard on Linux).
-        master_key_store: where the master key lives. Defaults to DPAPI on Windows,
-            or the Secret Service (else an owner-only file) on Linux.
-        create_if_missing: create new storage when none exists. Set False in
-            production so a missing keyring fails loudly instead of starting empty.
-    """
+    """Encrypt, decrypt, rotate and revoke named keys without ever touching key bytes."""
 
     def __init__(
         self,
@@ -47,21 +38,13 @@ class KeyManager:
     def __reduce_ex__(self, protocol):
         raise TypeError("KeyManager cannot be pickled")
 
-    # -- data operations -------------------------------------------------
-
     def encrypt(
         self,
         key_name: str,
         plaintext: Union[str, bytes],
         associated_data: Optional[Union[str, bytes]] = None,
     ) -> str:
-        """Encrypt text or bytes with the key's current version.
-
-        Returns a text token (URL-safe base64) to store. Pass the optional
-        `associated_data` (for example "customer:42") again to decrypt().
-        Raises KeyNotFoundError if the key does not exist, KeyRevokedError if
-        it has no current version.
-        """
+        """Encrypt text or bytes with the key's current version."""
         validate_key_name(key_name)
         with self._storage.read() as ring:
             kv = ring.active(key_name)
@@ -75,20 +58,12 @@ class KeyManager:
         token: Union[str, bytes],
         associated_data: Optional[Union[str, bytes]] = None,
     ) -> Optional[Union[str, bytes]]:
-        """Decrypt a token made with the key's current version.
-
-        Returns str if text was encrypted, bytes if bytes were. A token made
-        with an old version is not decrypted: a warning is printed to stderr
-        and None is returned; move it with reencrypt() first. Raises
-        InvalidCiphertextError for a malformed token or a different key's token,
-        AuthenticationError if it was altered, KeyUnavailableError if its
-        version was destroyed.
-        """
+        """Decrypt a token made with the key's current version."""
         envelope = self._parse_token(key_name, token)
         with self._storage.read() as ring:
             kv = ring.get(envelope.key_name, envelope.key_version)
             if kv.state is KeyState.DESTROYED:
-                kv.ensure_can_decrypt(allow_revoked=True, allow_compromised=True)  # raises
+                kv.ensure_can_decrypt(allow_revoked=True, allow_compromised=True)  # destroyed: always raises
             if kv.state is not KeyState.ACTIVE:
                 self._warn_old_version(ring, kv.name, kv.version, kv.state)
                 return None
@@ -102,13 +77,7 @@ class KeyManager:
         *,
         allow_compromised: bool = False,
     ) -> str:
-        """Return a new token for the same data, made with the key's current version.
-
-        Never returns the plaintext. Works for retired and revoked versions;
-        compromised versions need allow_compromised=True. Save the returned
-        token in place of the old one. Raises InvalidCiphertextError if the
-        token belongs to a different key.
-        """
+        """Return a new token for the same data, made with the key's current version."""
         envelope = self._parse_token(key_name, token)
         with self._storage.read() as ring:
             old = ring.get(envelope.key_name, envelope.key_version)
@@ -125,14 +94,8 @@ class KeyManager:
         with self._storage.read() as ring:
             return ring.active(envelope.key_name).version != envelope.key_version
 
-    # -- lifecycle -------------------------------------------------------
-
     def create_key(self, key_name: str) -> KeyVersionInfo:
-        """Create a new key; version 1 becomes current.
-
-        Names are 1-64 characters: letters, digits, '.', '_', '-'. Raises
-        KeyStateError if the name is taken, ValueError if it is invalid.
-        """
+        """Create a new key; version 1 becomes current."""
         validate_key_name(key_name)
         with self._storage.write() as ring:
             info = ring.create(key_name, KeyMaterial.generate()).info()
@@ -140,11 +103,7 @@ class KeyManager:
         return info
 
     def rotate_key(self, key_name: str) -> KeyVersionInfo:
-        """Create a new current version used for all new encryption.
-
-        Tokens made with older versions are no longer decrypted; move them with
-        reencrypt().
-        """
+        """Create a new current version used for all new encryption."""
         validate_key_name(key_name)
         with self._storage.write() as ring:
             info = ring.rotate(key_name, KeyMaterial.generate()).info()
@@ -159,12 +118,7 @@ class KeyManager:
         compromised: bool = False,
         reason: Optional[str] = None,
     ) -> KeyVersionInfo:
-        """Stop a version from being used. Defaults to the current version.
-
-        compromised=True marks it as stolen: its tokens can then only be moved
-        with reencrypt(key_name, token, allow_compromised=True). Revoking the current
-        version leaves the key unable to encrypt until rotate_key() is called.
-        """
+        """Stop a version from being used. Defaults to the current version."""
         validate_key_name(key_name)
         if reason is not None and (not isinstance(reason, str) or len(reason) > MAX_REASON_LENGTH):
             raise ValueError(f"reason must be a string of at most {MAX_REASON_LENGTH} characters")
@@ -174,10 +128,7 @@ class KeyManager:
         return info
 
     def destroy_key(self, key_name: str, version: int) -> KeyVersionInfo:
-        """Permanently erase one old version. Its tokens can never be decrypted again.
-
-        The current version cannot be destroyed; rotate or revoke it first.
-        """
+        """Permanently erase one old version. Its tokens can never be decrypted again."""
         validate_key_name(key_name)
         with self._storage.write() as ring:
             info = ring.destroy(key_name, version).info()
@@ -185,27 +136,15 @@ class KeyManager:
         return info
 
     def delete_key(self, key_name: str) -> int:
-        """Permanently erase a key and all its versions, and free the name for reuse.
-
-        Every token made with this key becomes undecryptable. There is no undo.
-        Returns how many versions were erased.
-        """
+        """Permanently erase a key and all its versions, and free the name for reuse."""
         validate_key_name(key_name)
         with self._storage.write() as ring:
             count = ring.delete(key_name)
         log.info("deleted key %r and all %d of its versions", key_name, count)
         return count
 
-    # -- metadata --------------------------------------------------------
-
     def list_versions(self, key_name: str) -> List[KeyVersionInfo]:
-        """All versions of a key, oldest first.
-
-        print(km.list_versions("keyone"))
-        # [version 1 (created 2026-12-05 01:56), version 2 (created 2026-12-05 01:57)]
-
-        Each item also has .state, .rotated_at, .revoked_at, .destroyed_at.
-        """
+        """All versions of a key, oldest first."""
         validate_key_name(key_name)
         with self._storage.read() as ring:
             return [kv.info() for kv in ring.versions(key_name)]

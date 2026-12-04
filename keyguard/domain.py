@@ -1,16 +1,4 @@
-"""Key lifecycle rules: states, allowed transitions and the decryption policy.
-
-    ACTIVE ──rotate──▶ RETIRED ──revoke──▶ REVOKED ──destroy──▶ DESTROYED
-       │                  │                   │                     ▲
-       └──revoke──────────┼──────▶ REVOKED    │                     │
-       └──compromise──────┴─────────┴──▶ COMPROMISED ──destroy──────┘
-
-ACTIVE      encrypts and decrypts. At most one per key.
-RETIRED     replaced by rotation. Its tokens can only be moved with reencrypt().
-REVOKED     never encrypts. Its tokens can only be moved with reencrypt().
-COMPROMISED never encrypts. Moving its tokens needs reencrypt(allow_compromised=True).
-DESTROYED   key material erased. Data encrypted with it is unrecoverable.
-"""
+"""Key lifecycle rules: states, allowed transitions and the decryption policy."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""Windows backend: DPAPI-protected master key and a user-only directory ACL."""
+"""Windows backend: DPAPI master key and user-only folder access."""
 
 from __future__ import annotations
 
@@ -70,7 +70,7 @@ def unprotect(blob: bytes) -> bytes:
 
 
 class DPAPIMasterKeyStore:
-    """Master key encrypted with DPAPI: only the same Windows user can decrypt it."""
+    """Master key encrypted with DPAPI for the current Windows user."""
 
     def __init__(self, path: Path) -> None:
         self.path = Path(path)
@@ -103,7 +103,7 @@ def default_storage_dir() -> Path:
 
 
 def _system_tool(name: str) -> str:
-    # Absolute path, so a planted whoami.exe/icacls.exe on PATH is never run.
+    # full path, so a fake whoami/icacls on PATH can't run
     return os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", name)
 
 
@@ -119,7 +119,7 @@ def _current_user_sid() -> str:
 
 
 def harden_directory(directory: Path) -> None:
-    """Remove inherited ACEs; grant full control to the current user and SYSTEM only."""
+    """Limit the folder to the current user and SYSTEM."""
     try:
         sid = _current_user_sid()
         subprocess.run(

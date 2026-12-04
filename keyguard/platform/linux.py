@@ -33,7 +33,7 @@ def prepare_directory(directory: Path, *, create: bool) -> None:
         if not create:
             raise StorageError(f"key storage directory {directory} does not exist")
         directory.mkdir(mode=0o700, parents=True)
-        os.chmod(directory, 0o700)  # mkdir's mode is reduced by the umask
+        os.chmod(directory, 0o700)  # make sure umask didn't change the mode
     if not directory.is_dir():
         raise StorageError(f"{directory} exists but is not a directory")
     check_private(directory)
@@ -46,12 +46,7 @@ def default_storage_dir() -> Path:
 
 
 class FileMasterKeyStore:
-    """Master key in an owner-only file (0600) inside an owner-only directory (0700).
-
-    This is protected only by filesystem permissions: root, and anyone who can
-    read the disk or its backups, can read the key. Prefer the Secret Service
-    or a KMS-backed MasterKeyStore where available.
-    """
+    """Master key in an owner-only file."""
 
     def __init__(self, path: Path) -> None:
         self.path = Path(path)
@@ -73,7 +68,7 @@ class FileMasterKeyStore:
 
 
 class SecretServiceMasterKeyStore:
-    """Master key in the desktop Secret Service via the optional `keyring` package."""
+    """Master key in the desktop Secret Service (GNOME Keyring or KWallet)."""
 
     def __init__(self, account: str) -> None:
         self.account = account
@@ -117,7 +112,7 @@ class SecretServiceMasterKeyStore:
 
 
 def choose_master_key_store(directory: Path):
-    """An existing key file wins; otherwise prefer the Secret Service, then a file."""
+    """Use an existing key file, else the Secret Service, else a new file."""
     key_file = directory / "master.key"
     if key_file.exists():
         return FileMasterKeyStore(key_file)

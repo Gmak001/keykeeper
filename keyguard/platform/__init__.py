@@ -1,12 +1,4 @@
-"""OS-specific master key storage and directory protection.
-
-Windows: %LOCALAPPDATA%\\keyguard, ACL restricted to the current user and
-         SYSTEM; the master key is encrypted with DPAPI (user scope).
-Linux:   $XDG_DATA_HOME/keyguard (default ~/.local/share/keyguard), mode 0700;
-         the master key goes in the Secret Service (GNOME Keyring or KWallet)
-         when `keyring` is installed and a real backend is running, otherwise
-         in an owner-only (0600) file.
-"""
+"""OS-specific master key storage and directory protection."""
 
 from __future__ import annotations
 
@@ -22,11 +14,7 @@ MASTER_KEY_FILE = "master.key"
 
 @runtime_checkable
 class MasterKeyStore(Protocol):
-    """Where the 256-bit master key lives.
-
-    Implement this to keep the master key in a KMS, HSM or vault. `load`
-    returns None when no master key has been stored yet.
-    """
+    """Where the 256-bit master key lives."""
 
     def load(self) -> Optional[bytes]: ...
 

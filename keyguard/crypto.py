@@ -1,17 +1,4 @@
-"""AES-256-GCM encryption and the ciphertext envelope format.
-
-Envelope layout (integers are big-endian). The whole header is passed to
-AES-GCM as associated data, so any change to it fails authentication.
-
-    magic     2 bytes   b"KG"
-    format    1 byte    0x01
-    content   1 byte    0 = bytes, 1 = UTF-8 text (decrypt returns the same type)
-    name_len  1 byte    length of the UTF-8 key name (1-64)
-    name      n bytes   key name
-    version   4 bytes   key version
-    nonce    12 bytes   random, fresh for every encryption
-    body      rest      ciphertext followed by the 16-byte GCM tag
-"""
+"""AES-256-GCM encryption and the ciphertext envelope format."""
 
 from __future__ import annotations
 
@@ -44,11 +31,7 @@ Data = Union[str, bytes, bytearray, memoryview]
 
 
 class KeyMaterial:
-    """Raw key bytes, kept out of reach of accidental exposure.
-
-    It has no __dict__, prints as redacted, and refuses pickling and copying.
-    It is internal: the public API never returns one.
-    """
+    """Raw key bytes, kept out of reach of accidental exposure."""
 
     __slots__ = ("_key",)
 
@@ -59,7 +42,7 @@ class KeyMaterial:
 
     @classmethod
     def generate(cls) -> "KeyMaterial":
-        # AESGCM.generate_key draws from os.urandom (the OS CSPRNG).
+        # random bytes from the OS
         return cls(AESGCM.generate_key(bit_length=256))
 
     def encrypt(self, nonce: bytes, data: bytes, aad: bytes) -> bytes:

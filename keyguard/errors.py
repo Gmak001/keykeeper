@@ -1,7 +1,4 @@
-"""Exceptions raised by keyguard.
-
-Messages may name a key and a version number. They never contain key material.
-"""
+"""Exceptions raised by keyguard."""
 
 
 class KeyGuardError(Exception):
@@ -21,7 +18,7 @@ class KeyCompromisedError(KeyRevokedError):
 
 
 class KeyUnavailableError(KeyGuardError):
-    """Key material cannot be used: it was destroyed, or the master key cannot be unlocked."""
+    """Key was destroyed, or the master key cannot be unlocked."""
 
 
 class KeyStateError(KeyGuardError):
@@ -33,7 +30,7 @@ class InvalidCiphertextError(KeyGuardError):
 
 
 class AuthenticationError(KeyGuardError):
-    """The ciphertext failed authentication: it was altered, or the wrong key or associated data was used."""
+    """Token was altered, or the wrong key or associated data was used."""
 
 
 class UnsupportedKeyVersionError(KeyGuardError):

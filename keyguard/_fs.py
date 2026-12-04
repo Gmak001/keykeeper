@@ -35,11 +35,7 @@ else:
 
 
 def atomic_write(path: Path, data: bytes) -> None:
-    """Replace `path` so readers see the old or the new content, never a partial file.
-
-    The temp file is created owner-only (0600 on POSIX; on Windows it inherits
-    the directory ACL), fsynced, then renamed over the target.
-    """
+    """Replace `path` so readers see the old or the new content, never a partial file."""
     fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
     try:
         with os.fdopen(fd, "wb") as fh:

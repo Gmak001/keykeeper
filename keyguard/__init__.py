@@ -1,4 +1,4 @@
-"""keyguard: key management with AES-256-GCM, rotation, revocation and OS-protected storage."""
+"""keyguard: simple, secure key management."""
 
 from .api import KeyManager
 from .domain import KeyState, KeyVersionInfo
