@@ -7,6 +7,7 @@ from .domain import KeyState, KeyVersionInfo
 from .errors import (
     AuthenticationError,
     InvalidCiphertextError,
+    InvalidTokenWarning,
     KeyCompromisedError,
     KeyExistsWarning,
     KeyGuardError,
@@ -42,4 +43,5 @@ __all__ = [
     "StorageError",
     "OldKeyVersionWarning",
     "KeyExistsWarning",
+    "InvalidTokenWarning",
 ]

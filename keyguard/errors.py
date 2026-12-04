@@ -41,6 +41,10 @@ class UnsupportedKeyVersionError(KeyGuardError):
     """The ciphertext refers to a key version this keyring does not contain."""
 
 
+class InvalidTokenWarning(UserWarning):
+    """The token could not be opened: it was changed, or the key or associated data does not match."""
+
+
 class KeyExistsWarning(UserWarning):
     """create_key() was called for a key that already exists; the existing key is kept."""
 

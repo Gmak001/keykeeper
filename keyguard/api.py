@@ -9,7 +9,14 @@ from typing import List, Optional, Union
 from . import crypto
 from .crypto import KeyMaterial
 from .domain import MAX_REASON_LENGTH, KeyState, KeyVersionInfo, validate_key_name
-from .errors import InvalidCiphertextError, KeyExistsWarning, KeyRevokedError, OldKeyVersionWarning
+from .errors import (
+    AuthenticationError,
+    InvalidCiphertextError,
+    InvalidTokenWarning,
+    KeyExistsWarning,
+    KeyRevokedError,
+    OldKeyVersionWarning,
+)
 from .platform import MasterKeyStore, default_master_key_store, default_storage_dir
 from .storage import KeyringStorage
 
@@ -68,7 +75,7 @@ class KeyManager:
             if kv.state is not KeyState.ACTIVE:
                 _warn(self._old_version_message(ring, kv.name, kv.version, kv.state), OldKeyVersionWarning)
                 return None
-            return crypto.open_envelope(kv.material, envelope, associated_data)
+            return self._open(kv, envelope, associated_data)
 
     def reencrypt(
         self,
@@ -77,14 +84,16 @@ class KeyManager:
         associated_data: Optional[Union[str, bytes]] = None,
         *,
         allow_compromised: bool = False,
-    ) -> str:
+    ) -> Optional[str]:
         """Return a new token for the same data, made with the key's current version."""
         envelope = self._parse_token(key_name, token)
         with self._storage.read() as ring:
             old = ring.get(envelope.key_name, envelope.key_version)
             old.ensure_can_reencrypt(allow_compromised=allow_compromised)
             new = ring.active(envelope.key_name)
-            plaintext = crypto.open_envelope(old.material, envelope, associated_data)
+            plaintext = self._open(old, envelope, associated_data)
+            if plaintext is None:
+                return None
             return crypto.to_token(
                 crypto.seal(new.material, new.name, new.version, plaintext, associated_data)
             )
@@ -170,6 +179,19 @@ class KeyManager:
                 f"token was encrypted with key {envelope.key_name!r}, not {key_name!r}"
             )
         return envelope
+
+    @staticmethod
+    def _open(kv, envelope: crypto.Envelope, associated_data) -> Optional[Union[str, bytes]]:
+        try:
+            return crypto.open_envelope(kv.material, envelope, associated_data)
+        except AuthenticationError:
+            _warn(
+                f"key {kv.name!r}: token cannot be opened with version {kv.version}. It was changed, "
+                "made with a different key (for example one that was deleted and created again), "
+                "or the associated data does not match",
+                InvalidTokenWarning,
+            )
+            return None
 
     @staticmethod
     def _old_version_message(ring, name: str, version: int, state: KeyState) -> str:
