@@ -35,7 +35,7 @@ def _warn(message: str, category: type, error: type = Exception) -> None:
 
 
 def _never_raises(default=None):
-    """Turn any problem into a warning and return `default`, so the caller's code keeps running."""
+    """Turn any problem into a logged warning and return `default`, so the caller's code keeps running."""
 
     def decorate(method):
         @functools.wraps(method)
@@ -43,12 +43,18 @@ def _never_raises(default=None):
             try:
                 return method(*args, **kwargs)
             except (KeyGuardError, ValueError, TypeError) as exc:
+                log.warning("%s failed: %s", method.__name__, exc)
                 _warn(str(exc), KeyGuardWarning, type(exc))
-                return copy(default)
+                return default(*args, **kwargs) if callable(default) else copy(default)
 
         return run
 
     return decorate
+
+
+def _same_token(self, key_name, token=None, *args, **kwargs) -> Optional[str]:
+    # a failed reencrypt hands back the old token, so saving the result never loses data
+    return token if token is None or isinstance(token, str) else crypto.to_token(token)
 
 
 class KeyManager:
@@ -104,7 +110,7 @@ class KeyManager:
                 return None
             return self._open(kv, envelope, associated_data)
 
-    @_never_raises()
+    @_never_raises(_same_token)
     def reencrypt(
         self,
         key_name: str,
@@ -113,7 +119,7 @@ class KeyManager:
         *,
         allow_compromised: bool = False,
     ) -> Optional[str]:
-        """Return a new token for the same data, made with the key's current version."""
+        """Return a new token made with the key's current version; on failure, the old token unchanged."""
         if token is None:
             return None
         envelope = self._parse_token(key_name, token)
@@ -123,7 +129,7 @@ class KeyManager:
             new = ring.active(envelope.key_name)
             plaintext = self._open(old, envelope, associated_data)
             if plaintext is None:
-                return None
+                return _same_token(self, key_name, token)
             return crypto.to_token(
                 crypto.seal(new.material, new.name, new.version, plaintext, associated_data)
             )
@@ -225,6 +231,7 @@ class KeyManager:
         try:
             return crypto.open_envelope(kv.material, envelope, associated_data)
         except AuthenticationError:
+            log.warning("rejected token for key %r version %d: failed authentication", kv.name, kv.version)
             _warn(
                 f"key {kv.name!r}: token cannot be opened with version {kv.version}. It was changed, "
                 "made with a different key (for example one that was deleted and created again), "
