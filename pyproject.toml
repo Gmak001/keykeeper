@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "keyguard"
+version = "0.1.0"
+description = "Secure key management: AES-256-GCM envelopes, rotation, revocation and OS-protected key storage."
+readme = "FUNCTIONS.md"
+requires-python = ">=3.9"
+dependencies = ["cryptography>=42"]
+
+[project.optional-dependencies]
+secret-service = ["keyring>=24"]
+
+[tool.setuptools.packages.find]
+include = ["keyguard*"]
