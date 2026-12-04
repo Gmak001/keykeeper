@@ -19,7 +19,7 @@ _REJECTED_BACKENDS = ("keyring.backends.fail", "keyring.backends.null", "keyring
 
 
 def check_private(path: Path) -> None:
-    """Refuse paths that another user owns or can read (like ssh does)."""
+    """Refuse paths that another user owns or can read."""
     st = path.stat()
     if hasattr(os, "getuid") and st.st_uid != os.getuid():
         raise StorageError(f"{path} is not owned by the current user")

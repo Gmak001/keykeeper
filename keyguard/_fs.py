@@ -1,4 +1,4 @@
-"""Filesystem helpers: crash-safe file replacement and an inter-process lock."""
+"""Safe file writes and a file lock."""
 
 from __future__ import annotations
 

@@ -31,7 +31,7 @@ Data = Union[str, bytes, bytearray, memoryview]
 
 
 class KeyMaterial:
-    """Raw key bytes, kept out of reach of accidental exposure."""
+    """Holds the key bytes and keeps them out of print and logs."""
 
     __slots__ = ("_key",)
 
@@ -62,7 +62,7 @@ class KeyMaterial:
         return bytes(self._key)
 
     def wipe(self) -> None:
-        """Best-effort zeroing. Python may still hold transient copies."""
+        """Overwrite the key bytes with zeros. Python may still keep other copies."""
         self._key[:] = bytes(len(self._key))
         del self._key[:]
 

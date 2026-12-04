@@ -18,7 +18,7 @@ class KeyCompromisedError(KeyRevokedError):
 
 
 class KeyGuardWarning(UserWarning):
-    """Shown instead of raising; `error` holds the type of the problem, e.g. KeyNotFoundError."""
+    """Shown in place of an error. `error` is the error type, for example KeyNotFoundError."""
 
     error: type = Exception
 

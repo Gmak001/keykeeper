@@ -27,13 +27,9 @@ content-type = "text/markdown"
 text = """
 # keykeeper
 
-Simple, secure key management for Python. Encrypt text with named keys, rotate and revoke them,
-and never handle raw key bytes.
+Encrypt text with named keys, and rotate or revoke a key whenever you need to. You never touch the key bytes yourself.
 
-- AES-256-GCM encryption, text in and text out
-- Key rotation, revocation and permanent destruction
-- Keys protected by the operating system: DPAPI on Windows, Secret Service or a private file on Linux
-- Never crashes your program: problems show a warning, are logged, and return `None`
+Uses AES-256-GCM. On Windows the keys are protected with DPAPI, on Linux with the Secret Service or a private file. If something goes wrong you get a warning and `None`, and your program keeps running.
 
 ## Install
 
