@@ -27,20 +27,32 @@ LOCK_FILE = "keyring.lock"
 _FORMAT = 1
 
 
+_NO_STORAGE = (
+    "no key storage found in {}: create a key with create_key(), "
+    "or restore your key files from backup"
+)
+
+
 class KeyringStorage:
-    def __init__(
-        self, directory: Path, master_key_store: MasterKeyStore, *, create_if_missing: bool
-    ) -> None:
+    def __init__(self, directory: Path, master_key_store: MasterKeyStore) -> None:
         self.directory = directory
         self.master_key_store = master_key_store
         self._path = directory / KEYRING_FILE
         self._lock_path = directory / LOCK_FILE
-        prepare_directory(directory, create=create_if_missing)
+        if directory.exists():
+            prepare_directory(directory, create=False)
+            with FileLock(self._lock_path):
+                self._is_complete()
+
+    def exists(self) -> bool:
+        if not self.directory.exists():
+            return False
         with FileLock(self._lock_path):
-            self._initialize(create_if_missing)
+            return self._is_complete()
 
     @contextmanager
     def read(self) -> Iterator[Keyring]:
+        self._require_directory()
         with FileLock(self._lock_path):
             kek, ring = self._load()
             try:
@@ -50,9 +62,15 @@ class KeyringStorage:
                 kek.wipe()
 
     @contextmanager
-    def write(self) -> Iterator[Keyring]:
-        """Yield the keyring; save it only if the block finishes without an error."""
+    def write(self, *, create: bool = False) -> Iterator[Keyring]:
+        """Yield the keyring and save it if the block succeeds; create=True sets up new storage."""
+        if create:
+            prepare_directory(self.directory, create=True)
+        else:
+            self._require_directory()
         with FileLock(self._lock_path):
+            if create and not self._is_complete():
+                self._initialize()
             kek, ring = self._load()
             try:
                 yield ring
@@ -61,7 +79,12 @@ class KeyringStorage:
                 ring.wipe()
                 kek.wipe()
 
-    def _initialize(self, create: bool) -> None:
+    def _require_directory(self) -> None:
+        if not self.directory.exists():
+            raise StorageError(_NO_STORAGE.format(self.directory))
+
+    def _is_complete(self) -> bool:
+        """True if storage is set up, False if empty; raises if only half of it exists."""
         kek = self._load_master_key()
         has_keyring = self._path.exists()
         if kek is not None:
@@ -69,17 +92,17 @@ class KeyringStorage:
             if not has_keyring:
                 raise StorageError(
                     f"keyring file {self._path} is missing but a master key exists; "
-                    "restore keyring.bin from backup (or, for a brand-new install, "
-                    "delete the master key)"
+                    "restore keyring.bin from backup"
                 )
-            return
+            return True
         if has_keyring:
             raise KeyUnavailableError(
                 "master key is missing, so the existing keyring cannot be opened; "
                 "restore the master key from backup"
             )
-        if not create:
-            raise StorageError(f"no key storage found in {self.directory}")
+        return False
+
+    def _initialize(self) -> None:
         kek = KeyMaterial.generate()
         try:
             self._save(Keyring(), kek)
@@ -114,6 +137,8 @@ class KeyringStorage:
     def _load(self) -> Tuple[KeyMaterial, Keyring]:
         kek = self._load_master_key()
         if kek is None:
+            if not self._path.exists():
+                raise StorageError(_NO_STORAGE.format(self.directory))
             raise KeyUnavailableError("master key is missing; restore it from backup")
         try:
             try:

@@ -23,11 +23,10 @@ class KeyManager:
         storage_dir: Optional[Union[str, os.PathLike]] = None,
         *,
         master_key_store: Optional[MasterKeyStore] = None,
-        create_if_missing: bool = True,
     ) -> None:
         directory = Path(storage_dir) if storage_dir is not None else default_storage_dir()
         store = master_key_store if master_key_store is not None else default_master_key_store(directory)
-        self._storage = KeyringStorage(directory, store, create_if_missing=create_if_missing)
+        self._storage = KeyringStorage(directory, store)
 
     def __repr__(self) -> str:
         return f"KeyManager(storage_dir={str(self._storage.directory)!r})"
@@ -92,7 +91,7 @@ class KeyManager:
     def create_key(self, key_name: str) -> KeyVersionInfo:
         """Create a new key; version 1 becomes current."""
         validate_key_name(key_name)
-        with self._storage.write() as ring:
+        with self._storage.write(create=True) as ring:
             info = ring.create(key_name, KeyMaterial.generate()).info()
         log.info("created key %r version %d", key_name, info.version)
         return info
@@ -146,6 +145,8 @@ class KeyManager:
 
     def list_keys(self) -> List[str]:
         """Names of all keys, sorted."""
+        if not self._storage.exists():
+            return []
         with self._storage.read() as ring:
             return ring.names()
 

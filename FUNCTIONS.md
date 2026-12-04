@@ -2,8 +2,8 @@
 
 | Function | What it does |
 |---|---|
-| `KeyManager()` | Starts the library. Finds or creates your key storage, unlocked automatically by your Windows or Linux login. |
-| `create_key(name)` | Creates a new key with a unique name. Call it once per key. |
+| `KeyManager()` | Starts the library. Opens your key storage, unlocked by your Windows or Linux login. Creates nothing. |
+| `create_key(name)` | Creates a new key with a unique name. The first call also sets up key storage. |
 | `encrypt(name, data)` | Locks your text or bytes with the key's latest version. Returns a text token to save. |
 | `decrypt(name, token)` | Unlocks a token made with the current version. Old-version tokens raise `OldKeyVersionError` instead. |
 | `rotate_key(name)` | Makes a new key version for all future encryption. Re-encrypt old tokens with `reencrypt()`. |
