@@ -64,10 +64,12 @@ class KeyManager:
     def decrypt(
         self,
         key_name: str,
-        token: Union[str, bytes],
+        token: Optional[Union[str, bytes]],
         associated_data: Optional[Union[str, bytes]] = None,
     ) -> Optional[Union[str, bytes]]:
         """Decrypt a token made with the key's current version; old versions warn and return None."""
+        if token is None:
+            return None
         envelope = self._parse_token(key_name, token)
         with self._storage.read() as ring:
             kv = ring.get(envelope.key_name, envelope.key_version)
@@ -80,12 +82,14 @@ class KeyManager:
     def reencrypt(
         self,
         key_name: str,
-        token: Union[str, bytes],
+        token: Optional[Union[str, bytes]],
         associated_data: Optional[Union[str, bytes]] = None,
         *,
         allow_compromised: bool = False,
     ) -> Optional[str]:
         """Return a new token for the same data, made with the key's current version."""
+        if token is None:
+            return None
         envelope = self._parse_token(key_name, token)
         with self._storage.read() as ring:
             old = ring.get(envelope.key_name, envelope.key_version)
