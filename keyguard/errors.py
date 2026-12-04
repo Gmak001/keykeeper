@@ -40,9 +40,5 @@ class UnsupportedKeyVersionError(KeyGuardError):
     """The ciphertext refers to a key version this keyring does not contain."""
 
 
-class OldKeyVersionWarning(UserWarning):
-    """Data was decrypted with an old key version and should be re-encrypted."""
-
-
 class StorageError(KeyGuardError):
     """Key storage is missing, corrupted, insecure, or could not be read or written."""

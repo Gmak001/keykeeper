@@ -6,9 +6,9 @@
        └──compromise──────┴─────────┴──▶ COMPROMISED ──destroy──────┘
 
 ACTIVE      encrypts and decrypts. At most one per key.
-RETIRED     decrypts only (replaced by rotation).
-REVOKED     never encrypts. Decrypts unless the manager runs in strict mode.
-COMPROMISED never encrypts. Decrypts only with explicit allow_compromised=True.
+RETIRED     replaced by rotation. Its tokens can only be moved with reencrypt().
+REVOKED     never encrypts. Its tokens can only be moved with reencrypt().
+COMPROMISED never encrypts. Moving its tokens needs reencrypt(allow_compromised=True).
 DESTROYED   key material erased. Data encrypted with it is unrecoverable.
 """
 

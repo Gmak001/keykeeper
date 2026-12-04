@@ -11,7 +11,6 @@ from .errors import (
     KeyRevokedError,
     KeyStateError,
     KeyUnavailableError,
-    OldKeyVersionWarning,
     StorageError,
     UnsupportedKeyVersionError,
 )
@@ -34,5 +33,4 @@ __all__ = [
     "AuthenticationError",
     "UnsupportedKeyVersionError",
     "StorageError",
-    "OldKeyVersionWarning",
 ]
