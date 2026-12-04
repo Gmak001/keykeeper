@@ -68,7 +68,10 @@ class KeyVersionInfo:
     revocation_reason: Optional[str] = None
 
     def __repr__(self) -> str:
-        return f"version {self.version} (created {self.created_at.astimezone():%Y-%m-%d %H:%M})"
+        text = f"version {self.version}: {self.state.value} (created {self.created_at.astimezone():%Y-%m-%d %H:%M})"
+        if self.revocation_reason:
+            text += f" reason: {self.revocation_reason}"
+        return text
 
     __str__ = __repr__
 
