@@ -200,6 +200,16 @@ class Keyring:
         kv.destroyed_at = _now()
         return kv
 
+    def delete(self, name: str) -> int:
+        """Erase every version of a key and free its name. Returns the version count."""
+        versions = self.versions(name)
+        for kv in versions:
+            if kv.material is not None:
+                kv.material.wipe()
+                kv.material = None
+        del self._keys[name]
+        return len(versions)
+
     def all_versions(self) -> Iterator[KeyVersion]:
         for versions in self._keys.values():
             yield from versions

@@ -12,7 +12,8 @@
 | `revoke_key(name, version, compromised=True)` | Marks a stolen key. Its tokens decrypt only when you pass `allow_compromised=True`. |
 | `reencrypt(token)` | Re-locks an old token with the latest key version. Save the returned token in place of the old. |
 | `needs_reencryption(token)` | Tells you if a token uses an old key version and should be re-encrypted. |
-| `destroy_key(name, version)` | Permanently erases an old version. Tokens still using it can never be decrypted again. |
+| `destroy_key(name, version)` | Permanently erases one old version. Tokens still using it can never be decrypted again. |
+| `delete_key(name, confirm=True)` | Permanently erases a key with all its versions and frees the name. Its tokens become unreadable forever. |
 | `list_versions(name)` | Shows every version of a key with its state and dates. |
 | `list_keys()` | Shows the names of all your keys. |
 
