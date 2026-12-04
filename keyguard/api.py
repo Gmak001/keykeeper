@@ -9,11 +9,16 @@ from typing import List, Optional, Union
 from . import crypto
 from .crypto import KeyMaterial
 from .domain import MAX_REASON_LENGTH, KeyState, KeyVersionInfo, validate_key_name
-from .errors import InvalidCiphertextError, KeyExistsWarning, KeyRevokedError, OldKeyVersionError
+from .errors import InvalidCiphertextError, KeyExistsWarning, KeyRevokedError, OldKeyVersionWarning
 from .platform import MasterKeyStore, default_master_key_store, default_storage_dir
 from .storage import KeyringStorage
 
 log = logging.getLogger("keyguard")
+
+
+def _warn(message: str, category: type) -> None:
+    # no source line attached, so only the message is shown
+    warnings.warn_explicit(message, category, "keyguard", 0, module="keyguard")
 
 
 class KeyManager:
@@ -54,14 +59,15 @@ class KeyManager:
         key_name: str,
         token: Union[str, bytes],
         associated_data: Optional[Union[str, bytes]] = None,
-    ) -> Union[str, bytes]:
-        """Decrypt a token made with the key's current version; old versions raise OldKeyVersionError."""
+    ) -> Optional[Union[str, bytes]]:
+        """Decrypt a token made with the key's current version; old versions warn and return None."""
         envelope = self._parse_token(key_name, token)
         with self._storage.read() as ring:
             kv = ring.get(envelope.key_name, envelope.key_version)
             kv.ensure_not_destroyed()
             if kv.state is not KeyState.ACTIVE:
-                raise OldKeyVersionError(self._old_version_message(ring, kv.name, kv.version, kv.state))
+                _warn(self._old_version_message(ring, kv.name, kv.version, kv.state), OldKeyVersionWarning)
+                return None
             return crypto.open_envelope(kv.material, envelope, associated_data)
 
     def reencrypt(
@@ -95,10 +101,7 @@ class KeyManager:
         with self._storage.write(create=True) as ring:
             if key_name in ring.names():
                 info = ring.versions(key_name)[-1].info()
-                # no source line attached, so only the message is shown
-                warnings.warn_explicit(
-                    f"key {key_name!r} already exists", KeyExistsWarning, "keyguard", 0, module="keyguard"
-                )
+                _warn(f"key {key_name!r} already exists", KeyExistsWarning)
                 return info
             info = ring.create(key_name, KeyMaterial.generate()).info()
         log.info("created key %r version %d", key_name, info.version)

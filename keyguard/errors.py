@@ -17,8 +17,8 @@ class KeyCompromisedError(KeyRevokedError):
     """The key version is marked compromised; decryption needs explicit opt-in."""
 
 
-class OldKeyVersionError(KeyGuardError):
-    """The token was made with an old key version; re-encrypt it first."""
+class OldKeyVersionWarning(UserWarning):
+    """decrypt() got a token made with an old key version; nothing was decrypted."""
 
 
 class KeyUnavailableError(KeyGuardError):
