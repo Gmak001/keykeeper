@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+import functools
 import logging
 import os
 import warnings
+from copy import copy
 from pathlib import Path
 from typing import List, Optional, Union
 
@@ -14,6 +16,8 @@ from .errors import (
     InvalidCiphertextError,
     InvalidTokenWarning,
     KeyExistsWarning,
+    KeyGuardError,
+    KeyGuardWarning,
     KeyRevokedError,
     OldKeyVersionWarning,
 )
@@ -23,9 +27,28 @@ from .storage import KeyringStorage
 log = logging.getLogger("keyguard")
 
 
-def _warn(message: str, category: type) -> None:
+def _warn(message: str, category: type, error: type = Exception) -> None:
+    warning = category(message)
+    warning.error = error
     # no source line attached, so only the message is shown
-    warnings.warn_explicit(message, category, "keyguard", 0, module="keyguard")
+    warnings.warn_explicit(warning, category, "keyguard", 0, module="keyguard")
+
+
+def _never_raises(default=None):
+    """Turn any problem into a warning and return `default`, so the caller's code keeps running."""
+
+    def decorate(method):
+        @functools.wraps(method)
+        def run(*args, **kwargs):
+            try:
+                return method(*args, **kwargs)
+            except (KeyGuardError, ValueError, TypeError) as exc:
+                _warn(str(exc), KeyGuardWarning, type(exc))
+                return copy(default)
+
+        return run
+
+    return decorate
 
 
 class KeyManager:
@@ -47,12 +70,13 @@ class KeyManager:
     def __reduce_ex__(self, protocol):
         raise TypeError("KeyManager cannot be pickled")
 
+    @_never_raises()
     def encrypt(
         self,
         key_name: str,
         plaintext: Union[str, bytes],
         associated_data: Optional[Union[str, bytes]] = None,
-    ) -> str:
+    ) -> Optional[str]:
         """Encrypt text or bytes with the key's current version."""
         validate_key_name(key_name)
         with self._storage.read() as ring:
@@ -61,6 +85,7 @@ class KeyManager:
                 crypto.seal(kv.material, kv.name, kv.version, plaintext, associated_data)
             )
 
+    @_never_raises()
     def decrypt(
         self,
         key_name: str,
@@ -79,6 +104,7 @@ class KeyManager:
                 return None
             return self._open(kv, envelope, associated_data)
 
+    @_never_raises()
     def reencrypt(
         self,
         key_name: str,
@@ -102,13 +128,17 @@ class KeyManager:
                 crypto.seal(new.material, new.name, new.version, plaintext, associated_data)
             )
 
-    def needs_reencryption(self, token: Union[str, bytes]) -> bool:
+    @_never_raises()
+    def needs_reencryption(self, token: Optional[Union[str, bytes]]) -> Optional[bool]:
         """True if the token was made with an old version and should be re-encrypted."""
+        if token is None:
+            return None
         envelope = crypto.parse_envelope(token)
         with self._storage.read() as ring:
             return ring.active(envelope.key_name).version != envelope.key_version
 
-    def create_key(self, key_name: str) -> KeyVersionInfo:
+    @_never_raises()
+    def create_key(self, key_name: str) -> Optional[KeyVersionInfo]:
         """Create a new key; if it already exists, warn and return its latest version unchanged."""
         validate_key_name(key_name)
         with self._storage.write(create=True) as ring:
@@ -120,7 +150,8 @@ class KeyManager:
         log.info("created key %r version %d", key_name, info.version)
         return info
 
-    def rotate_key(self, key_name: str) -> KeyVersionInfo:
+    @_never_raises()
+    def rotate_key(self, key_name: str) -> Optional[KeyVersionInfo]:
         """Create a new current version used for all new encryption."""
         validate_key_name(key_name)
         with self._storage.write() as ring:
@@ -128,6 +159,7 @@ class KeyManager:
         log.info("rotated key %r to version %d", key_name, info.version)
         return info
 
+    @_never_raises()
     def revoke_key(
         self,
         key_name: str,
@@ -135,7 +167,7 @@ class KeyManager:
         *,
         compromised: bool = False,
         reason: Optional[str] = None,
-    ) -> KeyVersionInfo:
+    ) -> Optional[KeyVersionInfo]:
         """Stop a version from being used. Defaults to the current version."""
         validate_key_name(key_name)
         if reason is not None and (not isinstance(reason, str) or len(reason) > MAX_REASON_LENGTH):
@@ -145,7 +177,8 @@ class KeyManager:
         log.warning("%s key %r version %d", info.state.value, key_name, info.version)
         return info
 
-    def destroy_key(self, key_name: str, version: int) -> KeyVersionInfo:
+    @_never_raises()
+    def destroy_key(self, key_name: str, version: int) -> Optional[KeyVersionInfo]:
         """Permanently erase one old version. Its tokens can never be decrypted again."""
         validate_key_name(key_name)
         with self._storage.write() as ring:
@@ -153,6 +186,7 @@ class KeyManager:
         log.warning("destroyed key %r version %d", key_name, info.version)
         return info
 
+    @_never_raises(0)
     def delete_key(self, key_name: str) -> int:
         """Permanently erase a key and all its versions, and free the name for reuse."""
         validate_key_name(key_name)
@@ -161,12 +195,14 @@ class KeyManager:
         log.warning("deleted key %r and all %d of its versions", key_name, count)
         return count
 
+    @_never_raises([])
     def list_versions(self, key_name: str) -> List[KeyVersionInfo]:
         """All versions of a key, oldest first."""
         validate_key_name(key_name)
         with self._storage.read() as ring:
             return [kv.info() for kv in ring.versions(key_name)]
 
+    @_never_raises([])
     def list_keys(self) -> List[str]:
         """Names of all keys, sorted."""
         if not self._storage.exists():

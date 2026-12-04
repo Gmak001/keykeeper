@@ -17,7 +17,13 @@ class KeyCompromisedError(KeyRevokedError):
     """The key version is marked compromised; decryption needs explicit opt-in."""
 
 
-class OldKeyVersionWarning(UserWarning):
+class KeyGuardWarning(UserWarning):
+    """Shown instead of raising; `error` holds the type of the problem, e.g. KeyNotFoundError."""
+
+    error: type = Exception
+
+
+class OldKeyVersionWarning(KeyGuardWarning):
     """decrypt() got a token made with an old key version; nothing was decrypted."""
 
 
@@ -41,11 +47,11 @@ class UnsupportedKeyVersionError(KeyGuardError):
     """The ciphertext refers to a key version this keyring does not contain."""
 
 
-class InvalidTokenWarning(UserWarning):
+class InvalidTokenWarning(KeyGuardWarning):
     """The token could not be opened: it was changed, or the key or associated data does not match."""
 
 
-class KeyExistsWarning(UserWarning):
+class KeyExistsWarning(KeyGuardWarning):
     """create_key() was called for a key that already exists; the existing key is kept."""
 
 
