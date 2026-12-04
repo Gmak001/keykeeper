@@ -95,7 +95,10 @@ class KeyManager:
         with self._storage.write(create=True) as ring:
             if key_name in ring.names():
                 info = ring.versions(key_name)[-1].info()
-                warnings.warn(f"key {key_name!r} already exists; using it", KeyExistsWarning, stacklevel=2)
+                # no source line attached, so only the message is shown
+                warnings.warn_explicit(
+                    f"key {key_name!r} already exists; using it", KeyExistsWarning, "keyguard", 0, module="keyguard"
+                )
                 return info
             info = ring.create(key_name, KeyMaterial.generate()).info()
         log.info("created key %r version %d", key_name, info.version)
