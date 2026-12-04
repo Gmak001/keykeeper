@@ -1,5 +1,7 @@
 """keyguard: simple, secure key management."""
 
+import logging
+
 from .api import KeyManager
 from .domain import KeyState, KeyVersionInfo
 from .errors import (
@@ -11,12 +13,16 @@ from .errors import (
     KeyRevokedError,
     KeyStateError,
     KeyUnavailableError,
+    OldKeyVersionError,
     StorageError,
     UnsupportedKeyVersionError,
 )
 from .platform import MasterKeyStore
 
 __version__ = "0.1.0"
+
+# silent unless the app configures logging
+logging.getLogger("keyguard").addHandler(logging.NullHandler())
 
 __all__ = [
     "KeyManager",
@@ -33,4 +39,5 @@ __all__ = [
     "AuthenticationError",
     "UnsupportedKeyVersionError",
     "StorageError",
+    "OldKeyVersionError",
 ]

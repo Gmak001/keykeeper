@@ -5,7 +5,7 @@
 | `KeyManager()` | Starts the library. Finds or creates your key storage, unlocked automatically by your Windows or Linux login. |
 | `create_key(name)` | Creates a new key with a unique name. Call it once per key. |
 | `encrypt(name, data)` | Locks your text or bytes with the key's latest version. Returns a text token to save. |
-| `decrypt(name, token)` | Unlocks a token made with the current version. Old-version tokens: shows a warning, decrypts nothing. |
+| `decrypt(name, token)` | Unlocks a token made with the current version. Old-version tokens raise `OldKeyVersionError` instead. |
 | `rotate_key(name)` | Makes a new key version for all future encryption. Re-encrypt old tokens with `reencrypt()`. |
 | `revoke_key(name, version)` | Stops a version from being used. Uses the latest version if none given. |
 | `revoke_key(name, version, compromised=True)` | Marks a stolen key. Move its tokens with `reencrypt(name, token, allow_compromised=True)`. |

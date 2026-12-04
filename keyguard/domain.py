@@ -1,4 +1,4 @@
-"""Key lifecycle rules: states, allowed transitions and the decryption policy."""
+"""Key lifecycle rules: states and allowed transitions."""
 
 from __future__ import annotations
 
@@ -105,17 +105,19 @@ class KeyVersion:
             )
         self.state = target
 
-    def ensure_can_decrypt(self, *, allow_revoked: bool, allow_compromised: bool) -> None:
-        label = f"key {self.name!r} version {self.version}"
+    def ensure_not_destroyed(self) -> None:
         if self.state is KeyState.DESTROYED or self.material is None:
-            raise KeyUnavailableError(f"{label} was destroyed; its data cannot be decrypted")
+            raise KeyUnavailableError(
+                f"key {self.name!r} version {self.version} was destroyed; its data cannot be decrypted"
+            )
+
+    def ensure_can_reencrypt(self, *, allow_compromised: bool) -> None:
+        self.ensure_not_destroyed()
         if self.state is KeyState.COMPROMISED and not allow_compromised:
             raise KeyCompromisedError(
-                f"{label} is compromised; pass allow_compromised=True to recover data "
-                "and re-encrypt it with the current key"
+                f"key {self.name!r} version {self.version} is compromised; "
+                "pass allow_compromised=True to reencrypt()"
             )
-        if self.state is KeyState.REVOKED and not allow_revoked:
-            raise KeyRevokedError(f"{label} is revoked; use reencrypt() to migrate its data")
 
 
 class Keyring:

@@ -1,17 +1,14 @@
-"""Public API. Applications only need KeyManager."""
-
 from __future__ import annotations
 
 import logging
 import os
-import sys
 from pathlib import Path
 from typing import List, Optional, Union
 
 from . import crypto
 from .crypto import KeyMaterial
 from .domain import MAX_REASON_LENGTH, KeyState, KeyVersionInfo, validate_key_name
-from .errors import InvalidCiphertextError, KeyRevokedError
+from .errors import InvalidCiphertextError, KeyRevokedError, OldKeyVersionError
 from .platform import MasterKeyStore, default_master_key_store, default_storage_dir
 from .storage import KeyringStorage
 
@@ -57,16 +54,14 @@ class KeyManager:
         key_name: str,
         token: Union[str, bytes],
         associated_data: Optional[Union[str, bytes]] = None,
-    ) -> Optional[Union[str, bytes]]:
-        """Decrypt a token made with the key's current version."""
+    ) -> Union[str, bytes]:
+        """Decrypt a token made with the key's current version; old versions raise OldKeyVersionError."""
         envelope = self._parse_token(key_name, token)
         with self._storage.read() as ring:
             kv = ring.get(envelope.key_name, envelope.key_version)
-            if kv.state is KeyState.DESTROYED:
-                kv.ensure_can_decrypt(allow_revoked=True, allow_compromised=True)  # destroyed: always raises
+            kv.ensure_not_destroyed()
             if kv.state is not KeyState.ACTIVE:
-                self._warn_old_version(ring, kv.name, kv.version, kv.state)
-                return None
+                raise OldKeyVersionError(self._old_version_message(ring, kv.name, kv.version, kv.state))
             return crypto.open_envelope(kv.material, envelope, associated_data)
 
     def reencrypt(
@@ -81,7 +76,7 @@ class KeyManager:
         envelope = self._parse_token(key_name, token)
         with self._storage.read() as ring:
             old = ring.get(envelope.key_name, envelope.key_version)
-            old.ensure_can_decrypt(allow_revoked=True, allow_compromised=allow_compromised)
+            old.ensure_can_reencrypt(allow_compromised=allow_compromised)
             new = ring.active(envelope.key_name)
             plaintext = crypto.open_envelope(old.material, envelope, associated_data)
             return crypto.to_token(
@@ -124,7 +119,7 @@ class KeyManager:
             raise ValueError(f"reason must be a string of at most {MAX_REASON_LENGTH} characters")
         with self._storage.write() as ring:
             info = ring.revoke(key_name, version, compromised=compromised, reason=reason).info()
-        log.info("%s key %r version %d", info.state.value, key_name, info.version)
+        log.warning("%s key %r version %d", info.state.value, key_name, info.version)
         return info
 
     def destroy_key(self, key_name: str, version: int) -> KeyVersionInfo:
@@ -132,7 +127,7 @@ class KeyManager:
         validate_key_name(key_name)
         with self._storage.write() as ring:
             info = ring.destroy(key_name, version).info()
-        log.info("destroyed key %r version %d", key_name, info.version)
+        log.warning("destroyed key %r version %d", key_name, info.version)
         return info
 
     def delete_key(self, key_name: str) -> int:
@@ -140,7 +135,7 @@ class KeyManager:
         validate_key_name(key_name)
         with self._storage.write() as ring:
             count = ring.delete(key_name)
-        log.info("deleted key %r and all %d of its versions", key_name, count)
+        log.warning("deleted key %r and all %d of its versions", key_name, count)
         return count
 
     def list_versions(self, key_name: str) -> List[KeyVersionInfo]:
@@ -165,15 +160,13 @@ class KeyManager:
         return envelope
 
     @staticmethod
-    def _warn_old_version(ring, name: str, version: int, state: KeyState) -> None:
+    def _old_version_message(ring, name: str, version: int, state: KeyState) -> str:
         try:
             current = f"current is version {ring.active(name).version}"
         except KeyRevokedError:
             current = "no current version; call rotate_key() first"
-        args = f"{name!r}, token, allow_compromised=True" if state is KeyState.COMPROMISED else f"{name!r}, token"
-        fix = f"km.reencrypt({args})"
-        print(
-            f"WARNING: key {name!r}: token uses old version {version} ({current}). "
-            f"Not decrypted. Re-encrypt it first: token = {fix}",
-            file=sys.stderr,
+        extra = ", allow_compromised=True" if state is KeyState.COMPROMISED else ""
+        return (
+            f"key {name!r}: token uses old version {version} ({current}). "
+            f"Re-encrypt it first: token = km.reencrypt({name!r}, token{extra})"
         )
