@@ -3,7 +3,7 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "keyguard"
+name = "keykeeper"
 version = "0.1.0"
 description = "Secure key management: AES-256-GCM envelopes, rotation, revocation and OS-protected key storage."
 requires-python = ">=3.9"
@@ -25,7 +25,7 @@ classifiers = [
 [project.readme]
 content-type = "text/markdown"
 text = """
-# keyguard
+# keykeeper
 
 Simple, secure key management for Python. Encrypt text with named keys, rotate and revoke them,
 and never handle raw key bytes.
@@ -38,7 +38,7 @@ and never handle raw key bytes.
 ## Install
 
 ```
-pip install keyguard
+pip install keykeeper
 ```
 
 ## Use
