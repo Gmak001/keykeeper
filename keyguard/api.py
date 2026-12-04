@@ -97,7 +97,7 @@ class KeyManager:
                 info = ring.versions(key_name)[-1].info()
                 # no source line attached, so only the message is shown
                 warnings.warn_explicit(
-                    f"key {key_name!r} already exists; using it", KeyExistsWarning, "keyguard", 0, module="keyguard"
+                    f"key {key_name!r} already exists", KeyExistsWarning, "keyguard", 0, module="keyguard"
                 )
                 return info
             info = ring.create(key_name, KeyMaterial.generate()).info()
