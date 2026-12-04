@@ -17,7 +17,7 @@ with tempfile.TemporaryDirectory() as tmp:
     km.rotate_key("keyone")                      # version 2 is used from now on
     print("old token:", km.decrypt("keyone", token))   # warning, returns None
 
-    token = km.reencrypt(token)                  # move the token to version 2
+    token = km.reencrypt("keyone", token)        # move the token to version 2
     print("after reencrypt:", km.decrypt("keyone", token))
 
     km.destroy_key("keyone", 1)                  # erase the old version

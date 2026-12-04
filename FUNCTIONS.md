@@ -8,8 +8,8 @@
 | `decrypt(name, token)` | Unlocks a token made with the current version. Old-version tokens: shows a warning, decrypts nothing. |
 | `rotate_key(name)` | Makes a new key version for all future encryption. Re-encrypt old tokens with `reencrypt()`. |
 | `revoke_key(name, version)` | Stops a version from being used. Uses the latest version if none given. |
-| `revoke_key(name, version, compromised=True)` | Marks a stolen key. Move its tokens with `reencrypt(token, allow_compromised=True)`. |
-| `reencrypt(token)` | Re-locks an old token with the latest key version. Save the returned token in place of the old. |
+| `revoke_key(name, version, compromised=True)` | Marks a stolen key. Move its tokens with `reencrypt(name, token, allow_compromised=True)`. |
+| `reencrypt(name, token)` | Re-locks an old token with the latest key version. Save the returned token in place of the old. |
 | `needs_reencryption(token)` | Tells you if a token uses an old key version and should be re-encrypted. |
 | `destroy_key(name, version)` | Permanently erases one old version. Tokens still using it can never be decrypted again. |
 | `delete_key(name)` | Permanently erases a key with all its versions and frees the name. Its tokens become unreadable forever. |

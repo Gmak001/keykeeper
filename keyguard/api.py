@@ -84,12 +84,7 @@ class KeyManager:
         AuthenticationError if it was altered, KeyUnavailableError if its
         version was destroyed.
         """
-        validate_key_name(key_name)
-        envelope = crypto.parse_envelope(token)
-        if envelope.key_name != key_name:
-            raise InvalidCiphertextError(
-                f"token was encrypted with key {envelope.key_name!r}, not {key_name!r}"
-            )
+        envelope = self._parse_token(key_name, token)
         with self._storage.read() as ring:
             kv = ring.get(envelope.key_name, envelope.key_version)
             if kv.state is KeyState.DESTROYED:
@@ -101,6 +96,7 @@ class KeyManager:
 
     def reencrypt(
         self,
+        key_name: str,
         token: Union[str, bytes],
         associated_data: Optional[Union[str, bytes]] = None,
         *,
@@ -110,9 +106,10 @@ class KeyManager:
 
         Never returns the plaintext. Works for retired and revoked versions;
         compromised versions need allow_compromised=True. Save the returned
-        token in place of the old one.
+        token in place of the old one. Raises InvalidCiphertextError if the
+        token belongs to a different key.
         """
-        envelope = crypto.parse_envelope(token)
+        envelope = self._parse_token(key_name, token)
         with self._storage.read() as ring:
             old = ring.get(envelope.key_name, envelope.key_version)
             old.ensure_can_decrypt(allow_revoked=True, allow_compromised=allow_compromised)
@@ -165,7 +162,7 @@ class KeyManager:
         """Stop a version from being used. Defaults to the current version.
 
         compromised=True marks it as stolen: its tokens can then only be moved
-        with reencrypt(token, allow_compromised=True). Revoking the current
+        with reencrypt(key_name, token, allow_compromised=True). Revoking the current
         version leaves the key unable to encrypt until rotate_key() is called.
         """
         validate_key_name(key_name)
@@ -219,12 +216,23 @@ class KeyManager:
             return ring.names()
 
     @staticmethod
+    def _parse_token(key_name: str, token: Union[str, bytes]) -> crypto.Envelope:
+        validate_key_name(key_name)
+        envelope = crypto.parse_envelope(token)
+        if envelope.key_name != key_name:
+            raise InvalidCiphertextError(
+                f"token was encrypted with key {envelope.key_name!r}, not {key_name!r}"
+            )
+        return envelope
+
+    @staticmethod
     def _warn_old_version(ring, name: str, version: int, state: KeyState) -> None:
         try:
             current = f"current is version {ring.active(name).version}"
         except KeyRevokedError:
             current = "no current version; call rotate_key() first"
-        fix = "km.reencrypt(token, allow_compromised=True)" if state is KeyState.COMPROMISED else "km.reencrypt(token)"
+        args = f"{name!r}, token, allow_compromised=True" if state is KeyState.COMPROMISED else f"{name!r}, token"
+        fix = f"km.reencrypt({args})"
         print(
             f"WARNING: key {name!r}: token uses old version {version} ({current}). "
             f"Not decrypted. Re-encrypt it first: token = {fix}",
