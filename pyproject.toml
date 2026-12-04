@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -8,6 +8,55 @@ version = "0.1.0"
 description = "Secure key management: AES-256-GCM envelopes, rotation, revocation and OS-protected key storage."
 requires-python = ">=3.9"
 dependencies = ["cryptography>=42"]
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Gmak001" }]
+keywords = ["encryption", "key management", "aes-gcm", "key rotation", "dpapi"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Topic :: Security :: Cryptography",
+    "Typing :: Typed",
+]
+
+[project.readme]
+content-type = "text/markdown"
+text = """
+# keyguard
+
+Simple, secure key management for Python. Encrypt text with named keys, rotate and revoke them,
+and never handle raw key bytes.
+
+- AES-256-GCM encryption, text in and text out
+- Key rotation, revocation and permanent destruction
+- Keys protected by the operating system: DPAPI on Windows, Secret Service or a private file on Linux
+- Never crashes your program: problems show a warning, are logged, and return `None`
+
+## Install
+
+```
+pip install keyguard
+```
+
+## Use
+
+```python
+from keyguard import KeyManager
+
+km = KeyManager()
+km.create_key("keyone")
+token = km.encrypt("keyone", "hi")
+print(km.decrypt("keyone", token))   # hi
+
+km.rotate_key("keyone")                 # new version for new data
+token = km.reencrypt("keyone", token)   # move old tokens to the new version
+```
+
+Other functions: `revoke_key`, `destroy_key`, `delete_key`, `list_versions`, `list_keys`, `needs_reencryption`.
+"""
 
 [project.optional-dependencies]
 secret-service = ["keyring>=24"]
