@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "keykeeper"
-version = "0.1.1"
+version = "0.2.0"
 description = "Encrypt text with named keys you can rotate and revoke."
 requires-python = ">=3.9"
 dependencies = ["cryptography>=42"]
@@ -40,7 +40,7 @@ pip install keykeeper
 ## Use
 
 ```python
-from keyguard import KeyManager
+from keykeeper import KeyManager
 
 km = KeyManager()
 km.create_key("keyone")
@@ -59,10 +59,10 @@ secret-service = ["keyring>=24"]
 test = ["pytest>=7"]
 
 [tool.setuptools.packages.find]
-include = ["keyguard*"]
+include = ["keykeeper*"]
 
 [tool.setuptools.package-data]
-keyguard = ["py.typed"]
+keykeeper = ["py.typed"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

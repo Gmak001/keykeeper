@@ -23,10 +23,12 @@ class MasterKeyStore(Protocol):
 
 def default_storage_dir() -> Path:
     if IS_WINDOWS:
-        from .windows import default_storage_dir as impl
+        from .windows import data_home
     else:
-        from .linux import default_storage_dir as impl
-    return impl()
+        from .linux import data_home
+    base = data_home()
+    new, old = base / "keykeeper", base / "keyguard"
+    return old if old.exists() and not new.exists() else new
 
 
 def default_master_key_store(directory: Path) -> MasterKeyStore:

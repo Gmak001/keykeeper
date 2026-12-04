@@ -1,4 +1,4 @@
-"""keyguard: simple, secure key management."""
+"""keykeeper: simple, secure key management."""
 
 import logging
 
@@ -10,8 +10,8 @@ from .errors import (
     InvalidTokenWarning,
     KeyCompromisedError,
     KeyExistsWarning,
-    KeyGuardError,
-    KeyGuardWarning,
+    KeyKeeperError,
+    KeyKeeperWarning,
     KeyNotFoundError,
     KeyRevokedError,
     KeyStateError,
@@ -22,17 +22,17 @@ from .errors import (
 )
 from .platform import MasterKeyStore
 
-__version__ = "0.1.1"
+__version__ = "0.2.0"
 
 # silent unless the app configures logging
-logging.getLogger("keyguard").addHandler(logging.NullHandler())
+logging.getLogger("keykeeper").addHandler(logging.NullHandler())
 
 __all__ = [
     "KeyManager",
     "KeyState",
     "KeyVersionInfo",
     "MasterKeyStore",
-    "KeyGuardError",
+    "KeyKeeperError",
     "KeyNotFoundError",
     "KeyRevokedError",
     "KeyCompromisedError",
@@ -42,7 +42,7 @@ __all__ = [
     "AuthenticationError",
     "UnsupportedKeyVersionError",
     "StorageError",
-    "KeyGuardWarning",
+    "KeyKeeperWarning",
     "OldKeyVersionWarning",
     "KeyExistsWarning",
     "InvalidTokenWarning",

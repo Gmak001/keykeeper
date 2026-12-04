@@ -14,7 +14,7 @@ from typing import Optional
 from .._fs import atomic_write
 from ..errors import KeyUnavailableError, StorageError
 
-log = logging.getLogger("keyguard")
+log = logging.getLogger("keykeeper")
 
 _CRYPTPROTECT_UI_FORBIDDEN = 0x1
 _ENTROPY = b"keyguard/master-key/v1"
@@ -97,9 +97,8 @@ class DPAPIMasterKeyStore:
         atomic_write(self.path, protect(key))
 
 
-def default_storage_dir() -> Path:
-    base = os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local")
-    return Path(base) / "keyguard"
+def data_home() -> Path:
+    return Path(os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local"))
 
 
 def _system_tool(name: str) -> str:

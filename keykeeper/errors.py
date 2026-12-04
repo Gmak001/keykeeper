@@ -1,15 +1,15 @@
-"""Exceptions raised by keyguard."""
+"""Exceptions raised by keykeeper."""
 
 
-class KeyGuardError(Exception):
-    """Base class for every keyguard error."""
+class KeyKeeperError(Exception):
+    """Base class for every keykeeper error."""
 
 
-class KeyNotFoundError(KeyGuardError):
+class KeyNotFoundError(KeyKeeperError):
     """No key with the requested name exists."""
 
 
-class KeyRevokedError(KeyGuardError):
+class KeyRevokedError(KeyKeeperError):
     """The key version is revoked, or the key has no active version to encrypt with."""
 
 
@@ -17,43 +17,43 @@ class KeyCompromisedError(KeyRevokedError):
     """The key version is marked compromised; decryption needs explicit opt-in."""
 
 
-class KeyGuardWarning(UserWarning):
+class KeyKeeperWarning(UserWarning):
     """Shown in place of an error. `error` is the error type, for example KeyNotFoundError."""
 
     error: type = Exception
 
 
-class OldKeyVersionWarning(KeyGuardWarning):
+class OldKeyVersionWarning(KeyKeeperWarning):
     """decrypt() got a token made with an old key version; nothing was decrypted."""
 
 
-class KeyUnavailableError(KeyGuardError):
+class KeyUnavailableError(KeyKeeperError):
     """Key was destroyed, or the master key cannot be unlocked."""
 
 
-class KeyStateError(KeyGuardError):
+class KeyStateError(KeyKeeperError):
     """The requested lifecycle change is not allowed from the key's current state."""
 
 
-class InvalidCiphertextError(KeyGuardError):
-    """The input is not a well-formed keyguard ciphertext."""
+class InvalidCiphertextError(KeyKeeperError):
+    """The input is not a well-formed keykeeper ciphertext."""
 
 
-class AuthenticationError(KeyGuardError):
+class AuthenticationError(KeyKeeperError):
     """Token was altered, or the wrong key or associated data was used."""
 
 
-class UnsupportedKeyVersionError(KeyGuardError):
+class UnsupportedKeyVersionError(KeyKeeperError):
     """The ciphertext refers to a key version this keyring does not contain."""
 
 
-class InvalidTokenWarning(KeyGuardWarning):
+class InvalidTokenWarning(KeyKeeperWarning):
     """The token could not be opened: it was changed, or the key or associated data does not match."""
 
 
-class KeyExistsWarning(KeyGuardWarning):
+class KeyExistsWarning(KeyKeeperWarning):
     """create_key() was called for a key that already exists; the existing key is kept."""
 
 
-class StorageError(KeyGuardError):
+class StorageError(KeyKeeperError):
     """Key storage is missing, corrupted, insecure, or could not be read or written."""

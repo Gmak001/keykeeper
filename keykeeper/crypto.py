@@ -134,7 +134,7 @@ def from_token(token: Union[str, BytesLike]) -> bytes:
     try:
         return base64.b64decode(token + "=" * (-len(token) % 4), altchars=b"-_", validate=True)
     except (ValueError, UnicodeEncodeError):
-        raise InvalidCiphertextError("not a keyguard token") from None
+        raise InvalidCiphertextError("not a keykeeper token") from None
 
 
 def parse_envelope(ciphertext: Union[str, BytesLike]) -> Envelope:
@@ -143,7 +143,7 @@ def parse_envelope(ciphertext: Union[str, BytesLike]) -> Envelope:
         raise InvalidCiphertextError("ciphertext is too short")
     magic, fmt, content, name_len = _PREFIX.unpack_from(data)
     if magic != _MAGIC:
-        raise InvalidCiphertextError("not a keyguard ciphertext")
+        raise InvalidCiphertextError("not a keykeeper ciphertext")
     if fmt != _FORMAT:
         raise InvalidCiphertextError(f"unsupported ciphertext format {fmt}")
     if content not in (_CONTENT_BYTES, _CONTENT_TEXT) or not 1 <= name_len <= MAX_NAME_BYTES:
@@ -189,6 +189,6 @@ def seal_blob(material: KeyMaterial, data: bytes) -> bytes:
 def open_blob(material: KeyMaterial, blob: bytes) -> bytes:
     start = len(_BLOB_HEADER)
     if len(blob) < start + NONCE_SIZE + TAG_SIZE or not blob.startswith(_BLOB_HEADER):
-        raise InvalidCiphertextError("not a keyguard keyring file")
+        raise InvalidCiphertextError("not a keykeeper keyring file")
     nonce = blob[start:start + NONCE_SIZE]
     return material.decrypt(nonce, blob[start + NONCE_SIZE:], _BLOB_HEADER)

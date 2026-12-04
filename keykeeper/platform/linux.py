@@ -12,7 +12,7 @@ from typing import Optional
 from .._fs import atomic_write
 from ..errors import KeyUnavailableError, StorageError
 
-log = logging.getLogger("keyguard")
+log = logging.getLogger("keykeeper")
 
 _SERVICE = "keyguard"
 _REJECTED_BACKENDS = ("keyring.backends.fail", "keyring.backends.null", "keyrings.alt")
@@ -39,10 +39,9 @@ def prepare_directory(directory: Path, *, create: bool) -> None:
     check_private(directory)
 
 
-def default_storage_dir() -> Path:
+def data_home() -> Path:
     xdg = os.environ.get("XDG_DATA_HOME")
-    base = Path(xdg) if xdg and os.path.isabs(xdg) else Path.home() / ".local" / "share"
-    return base / "keyguard"
+    return Path(xdg) if xdg and os.path.isabs(xdg) else Path.home() / ".local" / "share"
 
 
 class FileMasterKeyStore:

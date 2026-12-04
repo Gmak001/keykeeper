@@ -16,7 +16,7 @@ from .domain import KeyState, KeyVersion, Keyring
 from .errors import (
     AuthenticationError,
     InvalidCiphertextError,
-    KeyGuardError,
+    KeyKeeperError,
     KeyUnavailableError,
     StorageError,
 )
@@ -111,7 +111,7 @@ class KeyringStorage:
             except BaseException:
                 self._path.unlink()  # undo, so a retry starts clean
                 raise
-        except KeyGuardError:
+        except KeyKeeperError:
             raise
         except Exception as exc:
             raise StorageError(f"could not initialize key storage ({type(exc).__name__})") from exc
@@ -121,7 +121,7 @@ class KeyringStorage:
     def _load_master_key(self) -> Optional[KeyMaterial]:
         try:
             raw = self.master_key_store.load()
-        except KeyGuardError:
+        except KeyKeeperError:
             raise
         except Exception as exc:
             raise KeyUnavailableError(

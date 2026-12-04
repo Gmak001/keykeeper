@@ -16,22 +16,22 @@ from .errors import (
     InvalidCiphertextError,
     InvalidTokenWarning,
     KeyExistsWarning,
-    KeyGuardError,
-    KeyGuardWarning,
+    KeyKeeperError,
+    KeyKeeperWarning,
     KeyRevokedError,
     OldKeyVersionWarning,
 )
 from .platform import MasterKeyStore, default_master_key_store, default_storage_dir
 from .storage import KeyringStorage
 
-log = logging.getLogger("keyguard")
+log = logging.getLogger("keykeeper")
 
 
 def _warn(message: str, category: type, error: type = Exception) -> None:
     warning = category(message)
     warning.error = error
     # no source line attached, so only the message is shown
-    warnings.warn_explicit(warning, category, "keyguard", 0, module="keyguard")
+    warnings.warn_explicit(warning, category, "keykeeper", 0, module="keykeeper")
 
 
 def _never_raises(default=None):
@@ -42,9 +42,9 @@ def _never_raises(default=None):
         def run(*args, **kwargs):
             try:
                 return method(*args, **kwargs)
-            except (KeyGuardError, ValueError, TypeError) as exc:
+            except (KeyKeeperError, ValueError, TypeError) as exc:
                 log.warning("%s failed: %s", method.__name__, exc)
-                _warn(str(exc), KeyGuardWarning, type(exc))
+                _warn(str(exc), KeyKeeperWarning, type(exc))
                 return default(*args, **kwargs) if callable(default) else copy(default)
 
         return run
