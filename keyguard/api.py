@@ -4,19 +4,19 @@ from __future__ import annotations
 
 import logging
 import os
+import warnings
 from pathlib import Path
 from typing import List, Optional, Union
 
 from . import crypto
 from .crypto import BytesLike, Data, KeyMaterial
-
-Token = Union[str, BytesLike]
 from .domain import MAX_REASON_LENGTH, KeyState, KeyVersionInfo, validate_key_name
-from .errors import InvalidCiphertextError
+from .errors import InvalidCiphertextError, KeyRevokedError, OldKeyVersionWarning
 from .platform import MasterKeyStore, default_master_key_store, default_storage_dir
 from .storage import KeyringStorage
 
 log = logging.getLogger("keyguard")
+Token = Union[str, BytesLike]
 
 
 class KeyManager:
@@ -97,7 +97,8 @@ class KeyManager:
                 allow_revoked=self._allow_revoked, allow_compromised=allow_compromised
             )
             plaintext = crypto.open_envelope(kv.material, envelope, associated_data)
-            self._warn_if_unsafe(kv.name, kv.version, kv.state)
+            if kv.state is not KeyState.ACTIVE:
+                self._warn_old_version(ring, kv.name, kv.version)
             return plaintext
 
     def reencrypt(
@@ -118,7 +119,6 @@ class KeyManager:
             old.ensure_can_decrypt(allow_revoked=True, allow_compromised=allow_compromised)
             new = ring.active(envelope.key_name)
             plaintext = crypto.open_envelope(old.material, envelope, associated_data)
-            self._warn_if_unsafe(old.name, old.version, old.state)
             return crypto.to_token(
                 crypto.seal(new.material, new.name, new.version, plaintext, associated_data)
             )
@@ -205,9 +205,14 @@ class KeyManager:
             return ring.names()
 
     @staticmethod
-    def _warn_if_unsafe(name: str, version: int, state: KeyState) -> None:
-        if state in (KeyState.REVOKED, KeyState.COMPROMISED):
-            log.warning(
-                "decrypted with %s key %r version %d; re-encrypt this data",
-                state.value, name, version,
-            )
+    def _warn_old_version(ring, name: str, version: int) -> None:
+        try:
+            current = f"the current version is {ring.active(name).version}"
+        except KeyRevokedError:
+            current = "rotate_key() to create a new version first"
+        warnings.warn(
+            f"key {name!r}: this data was encrypted with old version {version} "
+            f"({current}). Re-encrypt it: token = km.reencrypt(token)",
+            OldKeyVersionWarning,
+            stacklevel=3,
+        )

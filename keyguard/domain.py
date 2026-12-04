@@ -79,13 +79,10 @@ class KeyVersionInfo:
     destroyed_at: Optional[datetime] = None
     revocation_reason: Optional[str] = None
 
-    def __str__(self) -> str:
-        text = f"{self.name} version {self.version}: {self.state.value} (created {self.created_at:%Y-%m-%d %H:%M})"
-        if self.state is KeyState.ACTIVE:
-            text += "  <- used for new encryption"
-        if self.revocation_reason:
-            text += f"  reason: {self.revocation_reason}"
-        return text
+    def __repr__(self) -> str:
+        return f"version {self.version} (created {self.created_at.astimezone():%Y-%m-%d %H:%M})"
+
+    __str__ = __repr__
 
 
 @dataclass
