@@ -176,18 +176,13 @@ class KeyManager:
         log.warning("destroyed key %r version %d", key_name, info.version)
         return info
 
-    def delete_key(self, key_name: str, *, confirm: bool = False) -> int:
+    def delete_key(self, key_name: str) -> int:
         """Permanently erase a key and all its versions, and free the name for reuse.
 
-        Every token made with this key becomes undecryptable. There is no undo,
-        so confirm=True is required. Returns how many versions were erased.
+        Every token made with this key becomes undecryptable. There is no undo.
+        Returns how many versions were erased.
         """
         validate_key_name(key_name)
-        if confirm is not True:
-            raise ValueError(
-                "delete_key() erases every version and makes all its tokens unreadable "
-                "forever; call it with confirm=True"
-            )
         with self._storage.write() as ring:
             count = ring.delete(key_name)
         log.warning("deleted key %r and all %d of its versions", key_name, count)
