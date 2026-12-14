@@ -5,3 +5,4 @@ dist/
 .pytest_cache/
 testkey.py
 tests/
+token.md

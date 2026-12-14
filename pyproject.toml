@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "keykeeper"
-version = "0.2.0"
+version = "0.2.1"
 description = "Encrypt text with named keys you can rotate and revoke."
 requires-python = ">=3.9"
 dependencies = ["cryptography>=42"]
@@ -21,6 +21,11 @@ classifiers = [
     "Topic :: Security :: Cryptography",
     "Typing :: Typed",
 ]
+
+[project.urls]
+Homepage = "https://github.com/Gmak001/keykeeper"
+Source = "https://github.com/Gmak001/keykeeper"
+Issues = "https://github.com/Gmak001/keykeeper/issues"
 
 [project.readme]
 content-type = "text/markdown"

@@ -22,7 +22,7 @@ from .errors import (
 )
 from .platform import MasterKeyStore
 
-__version__ = "0.2.0"
+__version__ = "0.2.1"
 
 # silent unless the app configures logging
 logging.getLogger("keykeeper").addHandler(logging.NullHandler())

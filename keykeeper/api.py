@@ -54,7 +54,9 @@ def _never_raises(default=None):
 
 def _same_token(self, key_name, token=None, *args, **kwargs) -> Optional[str]:
     # a failed reencrypt hands back the old token, so saving the result never loses data
-    return token if token is None or isinstance(token, str) else crypto.to_token(token)
+    if token is None or isinstance(token, str):
+        return token
+    return crypto.to_token(bytes(token)) if isinstance(token, (bytes, bytearray, memoryview)) else None
 
 
 class KeyManager:
